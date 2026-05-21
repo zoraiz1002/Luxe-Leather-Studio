@@ -40,36 +40,35 @@ export const useAuth = create<AuthState>()(
       // =========================================
 
       loadUser: async () => {
-        const {
-          data: { session },
-        } = await supabase.auth.getSession();
+        try {
+          const {
+            data: { session },
+          } = await supabase.auth.getSession();
 
-        if (!session?.user) {
-          set({ user: null });
-          return;
+          if (!session?.user) {
+            set({ user: null });
+            return;
+          }
+
+          const user = session.user;
+
+          const { data: profile } = await supabase
+            .from("profiles")
+            .select("*")
+            .eq("id", user.id)
+            .single();
+
+          set({
+            user: {
+              id: user.id,
+              email: user.email || "",
+              name: profile?.full_name || "",
+              role: profile?.is_admin ? "admin" : "customer",
+            },
+          });
+        } catch (err) {
+          console.error("loadUser error:", err);
         }
-
-        const user = session.user;
-
-        const { data: profile, error } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .single();
-
-        if (error) {
-          console.error(error.message);
-          return;
-        }
-
-        set({
-          user: {
-            id: user.id,
-            email: user.email || "",
-            name: profile?.full_name || "",
-            role: profile?.is_admin ? "admin" : "customer",
-          },
-        });
       },
 
       // =========================================
@@ -77,37 +76,41 @@ export const useAuth = create<AuthState>()(
       // =========================================
 
       signIn: async (email, password) => {
-        const { data, error } =
-          await supabase.auth.signInWithPassword({
-            email,
-            password,
-          });
+        try {
+          const { data, error } =
+            await supabase.auth.signInWithPassword({
+              email,
+              password,
+            });
 
-        if (error) {
-          throw new Error(error.message);
-        }
+          if (error) {
+            throw error;
+          }
 
-        const user = data.user;
+          if (!data.user) {
+            throw new Error("No user returned");
+          }
 
-        const { data: profile, error: profileError } =
-          await supabase
+          const user = data.user;
+
+          const { data: profile } = await supabase
             .from("profiles")
             .select("*")
             .eq("id", user.id)
             .single();
 
-        if (profileError) {
-          throw new Error(profileError.message);
+          set({
+            user: {
+              id: user.id,
+              email: user.email || "",
+              name: profile?.full_name || "",
+              role: profile?.is_admin ? "admin" : "customer",
+            },
+          });
+        } catch (err) {
+          console.error("signIn error:", err);
+          throw err;
         }
-
-        set({
-          user: {
-            id: user.id,
-            email: user.email || "",
-            name: profile?.full_name || "",
-            role: profile?.is_admin ? "admin" : "customer",
-          },
-        });
       },
 
       // =========================================
@@ -115,19 +118,24 @@ export const useAuth = create<AuthState>()(
       // =========================================
 
       signUp: async (email, password, name) => {
-        const { error } = await supabase.auth.signUp({
-          email,
-          password,
+        try {
+          const { error } = await supabase.auth.signUp({
+            email,
+            password,
 
-          options: {
-            data: {
-              full_name: name,
+            options: {
+              data: {
+                full_name: name,
+              },
             },
-          },
-        });
+          });
 
-        if (error) {
-          throw new Error(error.message);
+          if (error) {
+            throw error;
+          }
+        } catch (err) {
+          console.error("signUp error:", err);
+          throw err;
         }
       },
 
@@ -136,18 +144,22 @@ export const useAuth = create<AuthState>()(
       // =========================================
 
       signOut: async () => {
-        const { error } = await supabase.auth.signOut();
+        try {
+          const { error } = await supabase.auth.signOut();
 
-        if (error) {
-          throw new Error(error.message);
+          if (error) {
+            throw error;
+          }
+
+          set({
+            user: null,
+          });
+        } catch (err) {
+          console.error("signOut error:", err);
+          throw err;
         }
-
-        set({
-          user: null,
-        });
       },
     }),
-
     {
       name: "maison-cuir-auth",
     }
@@ -155,7 +167,7 @@ export const useAuth = create<AuthState>()(
 );
 
 // =========================================
-// PRICE FORMATTER
+// CURRENCY FORMATTER
 // =========================================
 
 export const fmt = (n: number) =>
