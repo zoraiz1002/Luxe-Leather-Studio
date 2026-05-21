@@ -2,6 +2,7 @@
 // Replace `signIn` / `signUp` / `signOut` with supabase.auth equivalents.
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { supabase } from './supabase'
 
 export interface MockUser {
   id: string;
