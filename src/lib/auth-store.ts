@@ -2,7 +2,6 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { supabase } from "./supabase";
 
 export interface MockUser {
   id: string;
@@ -25,9 +24,7 @@ interface AuthState {
     name: string
   ) => Promise<void>;
 
-  signOut: () => Promise<void>;
-
-  loadUser: () => Promise<void>;
+  signOut: () => void;
 }
 
 export const useAuth = create<AuthState>()(
@@ -35,129 +32,37 @@ export const useAuth = create<AuthState>()(
     (set) => ({
       user: null,
 
-      // =========================================
-      // LOAD USER FROM SESSION
-      // =========================================
+      signIn: async (email) => {
+        await new Promise((r) => setTimeout(r, 400));
 
-      loadUser: async () => {
-        try {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
+        const isAdmin =
+          email.toLowerCase().startsWith("admin");
 
-          if (!session?.user) {
-            set({ user: null });
-            return;
-          }
-
-          const user = session.user;
-
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", user.id)
-            .single();
-
-          set({
-            user: {
-              id: user.id,
-              email: user.email || "",
-              name: profile?.full_name || "",
-              role: profile?.is_admin ? "admin" : "customer",
-            },
-          });
-        } catch (err) {
-          console.error("loadUser error:", err);
-        }
-      },
-
-      // =========================================
-      // SIGN IN
-      // =========================================
-
-      signIn: async (email, password) => {
-        try {
-          const { data, error } =
-            await supabase.auth.signInWithPassword({
-              email,
-              password,
-            });
-
-          if (error) {
-            throw error;
-          }
-
-          if (!data.user) {
-            throw new Error("No user returned");
-          }
-
-          const user = data.user;
-
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("*")
-            .eq("id", user.id)
-            .single();
-
-          set({
-            user: {
-              id: user.id,
-              email: user.email || "",
-              name: profile?.full_name || "",
-              role: profile?.is_admin ? "admin" : "customer",
-            },
-          });
-        } catch (err) {
-          console.error("signIn error:", err);
-          throw err;
-        }
-      },
-
-      // =========================================
-      // SIGN UP
-      // =========================================
-
-      signUp: async (email, password, name) => {
-        try {
-          const { error } = await supabase.auth.signUp({
+        set({
+          user: {
+            id: crypto.randomUUID(),
             email,
-            password,
-
-            options: {
-              data: {
-                full_name: name,
-              },
-            },
-          });
-
-          if (error) {
-            throw error;
-          }
-        } catch (err) {
-          console.error("signUp error:", err);
-          throw err;
-        }
+            name: email.split("@")[0],
+            role: isAdmin ? "admin" : "customer",
+          },
+        });
       },
 
-      // =========================================
-      // SIGN OUT
-      // =========================================
+      signUp: async (email, _password, name) => {
+        await new Promise((r) => setTimeout(r, 400));
 
-      signOut: async () => {
-        try {
-          const { error } = await supabase.auth.signOut();
+        set({
+          user: {
+            id: crypto.randomUUID(),
+            email,
+            name,
+            role: "customer",
+          },
+        });
+      },
 
-          if (error) {
-            throw error;
-          }
-
-          set({
-            user: null,
-          });
-        } catch (err) {
-          console.error("signOut error:", err);
-          throw err;
-        }
+      signOut: () => {
+        set({ user: null });
       },
     }),
     {
@@ -165,10 +70,6 @@ export const useAuth = create<AuthState>()(
     }
   )
 );
-
-// =========================================
-// CURRENCY FORMATTER
-// =========================================
 
 export const fmt = (n: number) =>
   new Intl.NumberFormat("de-DE", {
